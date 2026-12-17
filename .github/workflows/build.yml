@@ -1,0 +1,52 @@
+name: Build mod
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Find the latest Forge for 1.21.3
+        run: |
+          VER=$(python3 - <<'PY'
+          import json, re, urllib.request
+          ver = None
+          try:
+              data = json.load(urllib.request.urlopen("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"))
+              p = data["promos"]
+              ver = p.get("1.21.3-latest") or p.get("1.21.3-recommended")
+          except Exception:
+              pass
+          if not ver:
+              xml = urllib.request.urlopen("https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml").read().decode()
+              found = re.findall(r"<version>1\.21\.3-([^<]+)</version>", xml)
+              ver = found[-1]
+          print(ver)
+          PY
+          )
+          echo "Using Forge $VER"
+          sed -i "s/^forge_version=.*/forge_version=$VER/" gradle.properties
+
+      - name: Build
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+
+      - name: Publish the jar as a release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete latest -y --cleanup-tag || true
+          gh release create latest build/libs/crystalmod-1.0.0.jar --title "Crystal Mod (latest build)" --notes "Put the jar in your Minecraft mods folder. Needs Forge for Minecraft 1.21.3."
