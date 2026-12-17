@@ -20,23 +20,28 @@ jobs:
 
       - name: Find the latest Forge for 1.21.3
         run: |
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"
+          curl -sSL -A "$UA" -o promos.json https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json || true
+          curl -sSL -A "$UA" -o meta.xml https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml || true
           VER=$(python3 - <<'PY'
-          import json, re, urllib.request
+          import json, re
           ver = None
           try:
-              data = json.load(urllib.request.urlopen("https://files.minecraftforge.net/net/minecraftforge/forge/promotions_slim.json"))
-              p = data["promos"]
+              p = json.load(open("promos.json"))["promos"]
               ver = p.get("1.21.3-latest") or p.get("1.21.3-recommended")
           except Exception:
               pass
           if not ver:
-              xml = urllib.request.urlopen("https://maven.minecraftforge.net/net/minecraftforge/forge/maven-metadata.xml").read().decode()
-              found = re.findall(r"<version>1\.21\.3-([^<]+)</version>", xml)
-              ver = found[-1]
-          print(ver)
+              try:
+                  found = re.findall(r"<version>1\.21\.3-([^<]+)</version>", open("meta.xml").read())
+                  ver = found[-1]
+              except Exception:
+                  pass
+          print(ver or "")
           PY
           )
-          echo "Using Forge $VER"
+          echo "Using Forge '$VER'"
+          if [ -z "$VER" ]; then echo "Could not find the Forge version"; exit 1; fi
           sed -i "s/^forge_version=.*/forge_version=$VER/" gradle.properties
 
       - name: Build
