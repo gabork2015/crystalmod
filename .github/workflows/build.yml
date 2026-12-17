@@ -44,10 +44,13 @@ jobs:
           if [ -z "$VER" ]; then echo "Could not find the Forge version"; exit 1; fi
           sed -i "s/^forge_version=.*/forge_version=$VER/" gradle.properties
 
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.12.1
+
       - name: Build
-        run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
+        run: gradle build --no-daemon
 
       - name: Publish the jar as a release
         env:
